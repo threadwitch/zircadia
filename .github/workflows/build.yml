@@ -61,6 +61,22 @@ jobs:
         # cannot silently produce a stale image.
         run: sudo podman build --no-cache "--build-arg=BASE_IMAGE=${BASE_IMAGE}" -t "${IMAGE_NAME}:${DEFAULT_TAG}" -f ./Containerfile .
 
+      - name: Check final image packages
+        if: matrix.platform == 'amd64'
+        shell: bash
+        run: |
+          sudo podman run --rm --network=none --entrypoint /usr/bin/bash \
+            "localhost/${IMAGE_NAME}:${DEFAULT_TAG}" -ceu '
+            rpm -q kernel-core glibc systemd webkit2gtk4.1 helium-browser-bin \
+              flatpak tailscale nushell qt6-qtwebengine
+            for package in mesa-dri-drivers mesa-vulkan-drivers nss fdk-aac-free; do
+              native="$(rpm -q --qf "%{EPOCHNUM}:%{VERSION}-%{RELEASE}" "${package}.x86_64")"
+              multilib="$(rpm -q --qf "%{EPOCHNUM}:%{VERSION}-%{RELEASE}" "${package}.i686")"
+              printf "%s: x86_64=%s i686=%s\n" "$package" "$native" "$multilib"
+              test "$native" = "$multilib"
+            done
+          '
+
       - name: Rechunk Image
         run: sudo podman run --rm --privileged -v /var/lib/containers:/var/lib/containers --entrypoint /usr/libexec/bootc-base-imagectl quay.io/centos-bootc/centos-bootc:stream10 rechunk --max-layers 67 "localhost/${IMAGE_NAME}:${DEFAULT_TAG}" "localhost/${IMAGE_NAME}:${DEFAULT_TAG}"
 
