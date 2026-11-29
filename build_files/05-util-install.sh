@@ -2,6 +2,83 @@
 
 set -xeou pipefail
 
+# Compare exact installed RPMs using RPM's EVR rules, not string comparison.
+rpm_evr() {
+	rpm -q --qf '%{EPOCHNUM}:%{VERSION}-%{RELEASE}\n' "$1"
+}
+
+evr_at_least() {
+	local comparison
+	[[ "$1" =~ ^[0-9]+:[[:alnum:].+~^_]+-[[:alnum:].+~^_]+$ ]] || return 1
+	comparison="$(INSTALLED_EVR="$1" MINIMUM_EVR="$2" \
+		rpm --eval '%{lua:print(rpm.ver(os.getenv("INSTALLED_EVR")) >= rpm.ver(os.getenv("MINIMUM_EVR")))}')" || return 1
+	[[ "${comparison}" == true ]]
+}
+
+# Temporary, Fedora 45 x86_64 only. CVE-2026-133842 and CVE-2026-133845
+# are fixed together in upstream Flatpak 1.18.6. Fedora's version includes
+# "^really" to describe the upstream version actually packaged.
+# https://bodhi.fedoraproject.org/updates/FEDORA-2026-967a114b7a
+if [[ "$(rpm --eval '%{fedora}')" == 45 ]]; then
+	flatpak_version='1.19.0^really1.18.6'
+	flatpak_release='1.fc45'
+	flatpak_minimum="0:${flatpak_version}-${flatpak_release}"
+	flatpak_packages=(flatpak.x86_64 flatpak-selinux.noarch flatpak-session-helper.x86_64)
+
+	flatpak_is_fixed() {
+		local expected evr package
+		expected="$(rpm_evr flatpak.x86_64)" || return 1
+		evr_at_least "${expected}" "${flatpak_minimum}" || return 1
+		for package in "${flatpak_packages[@]}"; do
+			[[ "$(rpm -q --qf '%{VENDOR}' "${package}")" == 'Fedora Project' ]] || return 1
+			evr="$(rpm_evr "${package}")" || return 1
+			[[ "${evr}" == "${expected}" ]] || return 1
+		done
+	}
+
+	if ! flatpak_is_fixed; then
+		# Take an official stable fix if it has reached the Fedora repositories.
+		dnf -y --refresh --disablerepo='*' --enablerepo=fedora --enablerepo=updates \
+			--setopt=fedora.pkg_gpgcheck=1 --setopt=updates.pkg_gpgcheck=1 \
+			--setopt=install_weak_deps=False upgrade "${flatpak_packages[@]}"
+	fi
+
+	if ! flatpak_is_fixed; then
+		# Never enable updates-testing. Use only the three signed Koji RPMs,
+		# with SHA-256 verified against Fedora's published package metadata.
+		# No repo dependencies, imported keys, downgrades or scriptlet bypass.
+		flatpak_sha256=(
+			'6a339ce9f5876c6baa3106b7d2617df2c3747ac11e91d31c9b55b209cf4614bb'
+			'a29e479a1181292ec259fced5346413769aac2e37c97fc2d653a8752383d6e60'
+			'a83e9c4afaa5e2c0235149cbe665485529575280caa744d78d4692be92c4fa3c'
+		)
+		flatpak_koji="https://kojipkgs.fedoraproject.org/packages/flatpak/${flatpak_version}/${flatpak_release}/data/signed/f577861e"
+		flatpak_dir="$(mktemp -d)"
+		trap 'rm -rf "${flatpak_dir}"' EXIT
+		flatpak_rpms=()
+		for i in "${!flatpak_packages[@]}"; do
+			package="${flatpak_packages[i]}"
+			package_name="${package%.*}"
+			package_arch="${package##*.}"
+			package_file="${package_name}-${flatpak_version}-${flatpak_release}.${package_arch}.rpm"
+			package_path="${flatpak_dir}/${package_file}"
+			curl --fail --show-error --location --retry 3 --proto '=https' --proto-redir '=https' \
+				"${flatpak_koji}/${package_arch}/${package_file}" --output "${package_path}"
+			printf '%s  %s\n' "${flatpak_sha256[i]}" "${package_path}" | sha256sum --check --strict
+			rpmkeys --define '_pkgverify_level all' --checksig --verbose "${package_path}"
+			flatpak_rpms+=("${package_path}")
+		done
+		dnf -y --disablerepo='*' --setopt=localpkg_gpgcheck=1 \
+			--setopt=install_weak_deps=False upgrade "${flatpak_rpms[@]}"
+		rm -rf "${flatpak_dir}"
+		trap - EXIT
+	fi
+	if ! flatpak_is_fixed; then
+		echo "Expected aligned Fedora Flatpak packages >= ${flatpak_minimum}." >&2
+		exit 1
+	fi
+fi
+
 dnf -y --enablerepo=terra install \
 	yazi \
 	7zip \
@@ -10,8 +87,15 @@ dnf -y --enablerepo=terra install \
 	ripgrep \
 	fzf \
 	zoxide \
-	ImageMagick \
-	helium-browser-bin
+	ImageMagick
+
+# Keep the existing Terra package and its sandbox integration. This floor is
+# an update from the last image, not a claim of parity with upstream Chromium.
+dnf -y --enablerepo=terra install --from-repo=terra helium-browser-bin.x86_64
+if ! evr_at_least "$(rpm_evr helium-browser-bin.x86_64)" '0:0.22.1.1-0'; then
+	echo "Expected Terra helium-browser-bin >= 0.22.1.1." >&2
+	exit 1
+fi
 
 # Apparently this should help with printing issues?
 dnf -y install system-config-printer system-config-printer-applet
@@ -157,3 +241,16 @@ dnf -y remove \
 	firefox \
 	firefox-langpacks \
 	fedora-chromium-config
+
+# Keep the inherited Tailscale package; don't replace it with the older
+# Fedora stable stream. 1.104.4 is the floor for the October SSH/Serve fixes.
+if [[ "$(rpm --eval '%{fedora}')" == 45 ]]; then
+	if ! evr_at_least "$(rpm_evr tailscale.x86_64)" '0:1.104.4-0'; then
+		echo "Expected inherited Tailscale >= 1.104.4." >&2
+		exit 1
+	fi
+	if ! flatpak_is_fixed; then
+		echo "Final Flatpak package family fell below the remediation floor or is misaligned." >&2
+		exit 1
+	fi
+fi
