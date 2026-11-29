@@ -1,17 +1,33 @@
 """Offline release-transition guards; actual package solving runs in image CI."""
 import os
-from pathlib import Path
+import re
 import subprocess
 import tempfile
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
 class Fedora45Tests(unittest.TestCase):
-    def test_build_pins_match_and_unused_fc44_kernel_stage_is_gone(self):
-        digest = '9694ac282710ac50c5dde6010ff2fa160cf43f8b6e5ba9b6e3579d1bd6d3bd29'
-        for name in ['Justfile', '.github/workflows/build.yml']:
-            self.assertIn(digest, (ROOT / name).read_text())
+    def test_local_and_ci_builds_use_the_same_pinned_base_image(self):
+        # Renovate can change the digest without changing this test. Check the
+        # build arguments themselves rather than a particular release's digest.
+        sources = {
+            'Justfile': (r'(?m)^[ \t]*podman[ \t]+build[ \t]+[^#\n]*?'
+                         r'''--build-arg(?:=|[ \t]+)["']?BASE_IMAGE=["']?([^\s"']+)'''),
+            '.github/workflows/build.yml': r'''(?m)^[ \t]*base_image:[ \t]*["']?([^\s"']+)''',
+        }
+        pins = {}
+        for name, pattern in sources.items():
+            matches = re.findall(pattern, (ROOT / name).read_text())
+            self.assertEqual(len(matches), 1, f'{name} must set exactly one base image')
+            pin = matches[0]
+            self.assertRegex(pin, r'\Aghcr\.io/zirconium-dev/zirconium:latest@sha256:[0-9a-f]{64}\Z',
+                             f'{name} must pin Zirconium by its full SHA-256 digest')
+            pins[name] = pin
+        self.assertEqual(pins['Justfile'], pins['.github/workflows/build.yml'])
+
+    def test_unused_fc44_kernel_stage_is_gone(self):
         containerfile = (ROOT / 'Containerfile').read_text()
         self.assertNotIn('FROM ghcr.io/ublue-os/akmods', containerfile)
         self.assertNotIn('fc44', containerfile)
