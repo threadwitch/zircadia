@@ -54,6 +54,11 @@ To also update Flatpaks and Homebrew packages:
 zjust update-all
 ```
 
+The image stages Homebrew 7.0.17 for fresh setups using a digest-pinned
+Universal Blue archive. This only replaces the bootstrap archive; the
+inherited setup service still skips existing Homebrew installations. Update an
+existing Homebrew installation separately with `brew update`.
+
 ## Verify the image signature
 
 Images are signed with cosign. The public key ships at

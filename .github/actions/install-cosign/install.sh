@@ -4,9 +4,9 @@ set -euo pipefail
 # The repository-reviewed digest is the bootstrap trust anchor. Do not execute
 # an older Cosign binary or trust a checksum fetched with the binary at runtime.
 # renovate: datasource=github-release-attachments depName=sigstore/cosign
-cosign_version="v3.1.4"
+cosign_version="v3.1.6"
 cosign_url="https://github.com/sigstore/cosign/releases/download/${cosign_version}/cosign-linux-amd64"
-cosign_sha256="424e2c97d0b45fd7a6b608a87f090f35633f4c23ece5f092d48bba11aaf4bbfa"
+cosign_sha256="318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6"
 
 # Both current publishing jobs are Linux amd64, including the Alpine job.
 # Fail closed instead of silently installing the wrong architecture.
