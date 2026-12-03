@@ -89,11 +89,11 @@ dnf -y --enablerepo=terra install \
 	zoxide \
 	ImageMagick
 
-# Keep the existing Terra package and its sandbox integration. This floor is
-# an update from the last image, not a claim of parity with upstream Chromium.
+# Keep Terra's package and sandbox integration. Helium 0.22.6.1 adds its own
+# CRLSet update path; this floor does not verify receipt of the component.
 dnf -y --enablerepo=terra install --from-repo=terra helium-browser-bin.x86_64
-if ! evr_at_least "$(rpm_evr helium-browser-bin.x86_64)" '0:0.22.1.1-0'; then
-	echo "Expected Terra helium-browser-bin >= 0.22.1.1." >&2
+if ! evr_at_least "$(rpm_evr helium-browser-bin.x86_64)" '0:0.22.6.1-0'; then
+	echo "Expected Terra helium-browser-bin >= 0.22.6.1." >&2
 	exit 1
 fi
 
