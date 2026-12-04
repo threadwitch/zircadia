@@ -125,7 +125,12 @@ class SecurityPackageFloorsTests(unittest.TestCase):
         self.assertFalse(any(c[0] in ('dnf', 'curl') for c in calls))
 
     def test_helium_uses_terra_and_rejects_old_version(self):
-        for version, success in [('0:0.22.1.1-1.fc45', True), ('0:0.20.1.1-1.fc45', False)]:
+        for version, success in [
+            ('0:0.22.6.1-1.fc45', True),
+            ('0:0.22.7.1-1.fc45', True),
+            ('0:0.22.5.1-1.fc45', False),
+            ('0:0.22.1.1-1.fc45', False),
+        ]:
             with self.subTest(version=version):
                 result, calls = self.run_script(HELPERS + HELIUM, package_overrides={'helium-browser-bin.x86_64': version})
                 self.assertEqual(result.returncode == 0, success, result.stderr)
