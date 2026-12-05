@@ -1,0 +1,71 @@
+---
+name: Check Niri backport
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "packaging/niri/**"
+      - ".github/workflows/check-niri-backport.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rpm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    container:
+      # Fedora 45 OCI image index, selected on the x86_64 runner.
+      image: registry.fedoraproject.org/fedora:45@sha256:79a29f94101a104e1710b8b512df2b31121d9b2fa3963f925e0a939fd9154800
+    defaults:
+      run:
+        shell: bash
+    env:
+      CARGO_NET_OFFLINE: "true"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install build tools
+        run: |
+          dnf -y install rpm-build redhat-rpm-config gcc make patch 'dnf5-command(builddep)' cargo-rpm-macros
+      - name: Fetch pinned recipe inputs
+        run: |
+          mkdir "$RUNNER_TEMP/niri-input"
+          cd "$RUNNER_TEMP/niri-input"
+          curl --fail --silent --show-error --location --max-time 180 \
+            --proto '=https' --proto-redir '=https' \
+            --output niri.spec \
+            https://download.copr.fedorainfracloud.org/results/yalter/niri/fedora-45-x86_64/10388858-niri/niri.spec
+          curl --fail --silent --show-error --location --max-time 180 \
+            --proto '=https' --proto-redir '=https' \
+            --output v26.04.tar.gz \
+            https://github.com/YaLTeR/niri/archive/refs/tags/v26.04.tar.gz
+          curl --fail --silent --show-error --location --max-time 180 \
+            --proto '=https' --proto-redir '=https' \
+            --output niri-26.04-vendored-dependencies.tar.xz \
+            https://github.com/YaLTeR/niri/releases/download/v26.04/niri-26.04-vendored-dependencies.tar.xz
+          "$GITHUB_WORKSPACE/packaging/niri/prepare.sh" "$PWD" "$RUNNER_TEMP/niri-rpm"
+      - name: Build and check RPM (no installation or publication)
+        run: |
+          topdir="$RUNNER_TEMP/niri-rpm"
+          spec="$topdir/SPECS/niri.spec"
+          dnf -y builddep "$spec"
+          rpm -qa --qf '%{NEVRA}\n' | sort > "$RUNNER_TEMP/niri-build-environment.txt"
+          cat "$RUNNER_TEMP/niri-build-environment.txt"
+          rpmbuild -ba --define "_topdir $topdir" "$spec"
+          rpm_file="$topdir/RPMS/x86_64/niri-26.04-1.fc45.zircadia.1.x86_64.rpm"
+          test -s "$rpm_file"
+          test "$(rpm -qp --queryformat '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}' "$rpm_file")" = "niri-26.04-1.fc45.zircadia.1.x86_64"
+          rpm -qpl "$rpm_file" > "$RUNNER_TEMP/niri-rpm-files.txt"
+          grep -Fx /usr/bin/niri "$RUNNER_TEMP/niri-rpm-files.txt"
+          grep -Fx /usr/bin/niri-session "$RUNNER_TEMP/niri-rpm-files.txt"
+          grep -Fx /usr/share/wayland-sessions/niri.desktop "$RUNNER_TEMP/niri-rpm-files.txt"
+          grep -Fx /usr/share/xdg-desktop-portal/niri-portals.conf "$RUNNER_TEMP/niri-rpm-files.txt"
+          grep -Fx /usr/lib/systemd/user/niri.service "$RUNNER_TEMP/niri-rpm-files.txt"
+          grep -Fx /usr/lib/systemd/user/niri-shutdown.target "$RUNNER_TEMP/niri-rpm-files.txt"
+          rpm -qp --requires "$rpm_file"
+          rpm -qp --scripts "$rpm_file"
+          sha256sum "$rpm_file"
