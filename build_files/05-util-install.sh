@@ -156,7 +156,7 @@ dnf -y install --setopt=tsflags=noscripts "nushell-${nushell_version}"
 # override.
 dnf -y install cargo pcsc-lite-devel
 # renovate: datasource=crate depName=age-plugin-yubikey
-age_plugin_yubikey_version="0.5.1"
+age_plugin_yubikey_version="0.6.0"
 export CARGO_HOME=/tmp/cargo-home
 cargo install \
 	--locked \
