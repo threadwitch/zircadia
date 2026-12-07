@@ -6,7 +6,7 @@ COPY system_files /files
 COPY cosign.pub /files/usr/share/pki/containers/zircadia.pub
 # Universal Blue is also Zirconium's bootstrap source. Review the signed
 # artifact and its embedded Homebrew commit together when changing this pin.
-COPY --from=ghcr.io/ublue-os/brew@sha256:5f432f48d8638406765feffbbb2f2f1e20c22a3e9e6d718605f40e67af18545c /system_files/usr/share/homebrew.tar.zst /brew-bootstrap/homebrew.tar.zst
+COPY --from=ghcr.io/ublue-os/brew@sha256:24e334c634da33caac0b4e740780477195a1ef23651810edd89e3da3a519cd75 /system_files/usr/share/homebrew.tar.zst /brew-bootstrap/homebrew.tar.zst
 
 FROM "${BASE_IMAGE}"
 

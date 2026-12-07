@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "build_files/06-brew-bootstrap.sh"
-PINNED_COMMIT = "f0d978b35cf8803c7f3ac877e051949767470cd1"
+PINNED_COMMIT = "b8443ca5951c6e793802490f83ebfab3c45aa338"
 
 
 @unittest.skipUnless(shutil.which("zstd"), "Homebrew archive checks require zstd")
@@ -58,7 +58,7 @@ class BrewBootstrapTests(unittest.TestCase):
         self.assertEqual(sentinel.read_bytes(), b"local brew state")
 
     def test_rejects_old_stable_commit(self):
-        self.make_archive(commit="8f10429b56be28a25032b87463fffc95e556b5bc")
+        self.make_archive(commit="f0d978b35cf8803c7f3ac877e051949767470cd1")
         self.assertNotEqual(self.run_stage().returncode, 0)
         self.assertEqual(self.target.read_bytes(), b"inherited archive")
 
