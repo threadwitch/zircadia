@@ -5,7 +5,7 @@ filesystem := env("BUILD_FILESYSTEM", "ext4")
 # Base images are pinned by digest and kept current by Renovate (.github/renovate.json5).
 build:
     # renovate: datasource=docker depName=ghcr.io/zirconium-dev/zirconium
-    podman build --no-cache -t zircadia:latest --build-arg BASE_IMAGE=ghcr.io/zirconium-dev/zirconium:latest@sha256:31e538eb01218611599f59bebfefbf873b5b8d285771d8ac998f263ecc4183e6 .
+    podman build --no-cache -t zircadia:latest --build-arg BASE_IMAGE=ghcr.io/zirconium-dev/zirconium:latest@sha256:e309bfb6783692735a1a580aab8935b7ed4ec2a5959074938ffada65ac391257 .
 
 iso $image=image:
     #!/usr/bin/env bash
