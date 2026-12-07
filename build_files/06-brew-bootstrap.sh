@@ -5,14 +5,14 @@ set -euo pipefail
 source_archive="${1:?expected source Homebrew bootstrap archive}"
 target_archive="${2:?expected inherited Homebrew bootstrap archive}"
 
-# Homebrew/brew tag 7.0.17. Don't accept an older active checkout merely
+# Homebrew/brew tag 7.0.19. Don't accept an older active checkout merely
 # because the newer ref exists somewhere in the Git repository.
-brew_commit="f0d978b35cf8803c7f3ac877e051949767470cd1"
+brew_commit="b8443ca5951c6e793802490f83ebfab3c45aa338"
 brew_git="home/linuxbrew/.linuxbrew/Homebrew/.git"
 if ! head_ref="$(tar --zstd -xOf "${source_archive}" "${brew_git}/HEAD")" ||
    ! stable_commit="$(tar --zstd -xOf "${source_archive}" "${brew_git}/refs/heads/stable")" ||
    [[ "${head_ref}" != "ref: refs/heads/stable" || "${stable_commit}" != "${brew_commit}" ]]; then
-    echo "Expected Homebrew 7.0.17 as the active bootstrap checkout." >&2
+    echo "Expected Homebrew 7.0.19 as the active bootstrap checkout." >&2
     exit 1
 fi
 
