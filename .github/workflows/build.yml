@@ -68,7 +68,11 @@ jobs:
           sudo podman run --rm --network=none --entrypoint /usr/bin/bash \
             "localhost/${IMAGE_NAME}:${DEFAULT_TAG}" -ceu '
             rpm -q kernel-core glibc systemd webkit2gtk4.1 helium-browser-bin \
-              flatpak tailscale nushell qt6-qtwebengine
+              flatpak tailscale nushell
+            if rpm -q qt6-qtwebengine >/dev/null 2>&1; then
+              echo "Unexpected native Qt WebEngine in image." >&2
+              exit 1
+            fi
             for package in mesa-dri-drivers mesa-vulkan-drivers nss fdk-aac-free; do
               native="$(rpm -q --qf "%{EPOCHNUM}:%{VERSION}-%{RELEASE}" "${package}.x86_64")"
               multilib="$(rpm -q --qf "%{EPOCHNUM}:%{VERSION}-%{RELEASE}" "${package}.i686")"
