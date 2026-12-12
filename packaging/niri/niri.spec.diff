@@ -1,0 +1,37 @@
+--- a/niri.spec
++++ b/niri.spec
+@@ -31,7 +31,7 @@
+ 
+ Name:           niri
+ Version:        %{version}
+-Release:        1%{?dist}
++Release:        1%{?dist}.zircadia.1
+ Summary:        Scrollable-tiling Wayland compositor
+ 
+ SourceLicense:  GPL-3.0-or-later
+@@ -68,6 +68,9 @@
+ %dnl Source:         niri-%{version}-vendored-dependencies.tar.xz
+ Source:         %{url}/releases/download/v%{version}/niri-%{version}-vendored-dependencies.tar.xz
+ 
++# Upstream c80120646e212c90d9caffa246cdf085a5c7e9de
++Patch0:         c8012064.patch
++
+ BuildRequires:  cargo-rpm-macros >= 25
+ BuildRequires:  pkgconfig(udev)
+ BuildRequires:  pkgconfig(gbm)
+@@ -136,7 +139,7 @@
+ fi
+ 
+ # Set the build version string.
+-sed -i 's/\[env\]/[env]\nNIRI_BUILD_VERSION_STRING="%{version} (%{shortcommit})"/' .cargo/config.toml
++sed -i 's/\[env\]/[env]\nNIRI_BUILD_VERSION_STRING="%{version} (%{shortcommit}+c8012064)"/' .cargo/config.toml
+ 
+ %build
+ %cargo_build
+@@ -174,4 +177,5 @@
+ %{_userunitdir}/niri-shutdown.target
+ 
+ %changelog
+-%autochangelog
++* Sun Nov 29 2026 Zircadia maintainers - 26.04-1.zircadia.1
++- Backport upstream session lock state fix c8012064.
