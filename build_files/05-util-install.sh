@@ -173,7 +173,7 @@ rm -rf /tmp/age-plugin-yubikey "${CARGO_HOME}"
 # statically linked binary, so install the pinned, checksummed release artifact
 # without adding a runtime dependency or leaving a Go toolchain in the image.
 # renovate: datasource=github-releases depName=Foxboron/age-plugin-tpm
-age_plugin_tpm_version="1.0.1"
+age_plugin_tpm_version="1.1.0"
 age_plugin_tpm_url="https://github.com/Foxboron/age-plugin-tpm/releases/download/v${age_plugin_tpm_version}/age-plugin-tpm-v${age_plugin_tpm_version}-linux-amd64.tar.gz"
 age_plugin_tpm_sha256="ba5930cef12998e1bf5e979bcbb45e4e4cefdac773144b57f7e9e391c8c7e3fe"
 curl -fsSL "${age_plugin_tpm_url}" -o /tmp/age-plugin-tpm.tar.gz
